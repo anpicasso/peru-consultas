@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mapLines, sanitizeDni } from "../providers/osiptel.js";
+import { mapVehicle, sanitizePlate } from "../providers/sunarp.js";
+import { ProviderError, CODES } from "../byparr.js";
+// --- input sanitization ---
+test("dni: keeps digits only and rejects anything else", () => {
+  assert.equal(sanitizeDni(" 12345678 "), "12345678");
+  assert.equal(sanitizeDni("12.345.678-a"), "12345678");
+  assert.throws(() => sanitizeDni("12345"), (e) => e instanceof ProviderError && e.code === "INVALID_INPUT");
+});
+
+test("plate: uppercases silently and validates", () => {
+  assert.equal(sanitizePlate(" cbf268 "), "CBF268");
+  assert.equal(sanitizePlate("abc-123"), "ABC-123");
+  assert.throws(() => sanitizePlate("AB"), (e) => e instanceof ProviderError && e.code === "INVALID_INPUT");
+  assert.throws(() => sanitizePlate("AB@123"), (e) => e instanceof ProviderError && e.code === "INVALID_INPUT");
+});
+
+// --- OSIPTEL mapping ---
+test("osiptel: maps data rows, drops indice and internals", () => {
+  const raw = {
+    estado: false, draw: 1, sEcho: "", iTotalRecords: 2,
+    aaData: undefined,
+    data: [
+      { indice: 1, modalidad: "POSTPAGO", numeroServicio: "94747****", operador: "ENTEL PERU S.A." },
+      { indice: 2, modalidad: "PREPAGO", numeroServicio: "93731****", operador: "ENTEL PERU S.A." },
+    ],
+  };
+  const mapped = mapLines(raw, "00000000");
+  assert.equal(mapped.dni, "00000000");
+  assert.equal(mapped.lineCount, 2);
+  assert.deepEqual(mapped.lines[0], { modality: "POSTPAGO", number: "94747****", carrier: "ENTEL PERU S.A." });
+  assert.ok(!("estado" in mapped) && !("indice" in mapped.lines[0]) && !("draw" in mapped));
+  assert.throws(() => mapLines({ data: "nope" }, "00000000"), (e) => e.code === "SITE_CHANGED");
+});
+
+// --- SUNARP mapping ---
+test("sunarp: maps sedes to English keys and derives the data URI from model.imagen", () => {
+  const model = {
+    cod: 1,
+    msgAlertaRobo: "",
+    imagen: "AAA",
+    sedes: [{ prefijo: "A1", regPubId: "02", oficRegId: "01", nombre: "Z.R. Lima", fgBaja: "0", placa: "CBF268", numPartida: "54802436" }],
+  };
+  const mapped = mapVehicle(model, "CBF268");
+  assert.deepEqual(mapped, {
+    plate: "CBF268",
+    theftAlert: null,
+    registries: [{
+      prefix: "A1", registryId: "02", officeId: "01", officeName: "Z.R. Lima",
+      active: true, plate: "CBF268", recordNumber: "54802436",
+    }],
+    image: "data:image/png;base64,AAA",
+  });
+  const flagged = mapVehicle({ cod: 1, msgAlertaRobo: "ROBO", imagen: "", sedes: [{ prefijo: "", regPubId: "", oficRegId: "", nombre: "", fgBaja: "1", placa: "", numPartida: "" }] }, "XX0000");
+  assert.equal(flagged.theftAlert, "ROBO");
+  assert.equal(flagged.registries[0].active, false);
+  assert.equal(flagged.image, null);
+});
+
+test("error codes carry an HTTP status", () => {
+  for (const [code, [status]] of Object.entries(CODES)) {
+    const e = new ProviderError(code, status, "x");
+    assert.equal(e.status, status);
+  }
+});

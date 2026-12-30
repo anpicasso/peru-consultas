@@ -1,17 +1,41 @@
 {
-  "name": "sunarp-vehicle-mcp",
-  "version": "0.1.1",
-  "description": "Read-only SUNARP vehicle lookup through Byparr JS API sessions.",
+  "name": "peru-consultas",
+  "version": "1.0.0",
+  "description": "Read-only lookups of Peruvian public services (SUNARP vehicles by plate, OSIPTEL lines by DNI) through ByparrPlus. REST + MCP.",
   "type": "module",
-  "bin": { "sunarp-vehicle-mcp": "server.js" },
-  "files": ["server.js", "README.md", "README.es.md", "LICENSE"],
+  "bin": {
+    "peru-consultas": "server.js"
+  },
+  "files": [
+    "server.js",
+    "rest.js",
+    "byparr.js",
+    "providers",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
   "license": "MIT",
   "author": "Angello Picasso",
-  "repository": { "type": "git", "url": "git+https://github.com/anpicasso/sunarp-vehicle-mcp.git" },
-  "homepage": "https://github.com/anpicasso/sunarp-vehicle-mcp#readme",
-  "bugs": { "url": "https://github.com/anpicasso/sunarp-vehicle-mcp/issues" },
-  "scripts": { "start": "node server.js", "test": "node --test" },
-  "engines": { "node": ">=22" },
-  "private": true,
-  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2", "zod": "4.6.7" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anpicasso/peru-consultas.git"
+  },
+  "homepage": "https://github.com/anpicasso/peru-consultas#readme",
+  "bugs": {
+    "url": "https://github.com/anpicasso/peru-consultas/issues"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js serve",
+    "test": "node --test test/",
+    "smoke": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
 }
