@@ -1,0 +1,21 @@
+# REST deployment next to ByparrPlus (loopback only).
+# Expects the byparr-plus compose network (byparr-plus_default).
+name: peru-consultas
+services:
+  rest:
+    build: .
+    container_name: peru-consultas-rest
+    restart: unless-stopped
+    environment:
+      BYPARR_URL: "http://byparr-plus-byparr-1:8191"
+      REST_PORT: "8333"
+      REST_HOST: "0.0.0.0"
+    ports:
+      - "127.0.0.1:8333:8333/tcp"
+    networks:
+      - byparr
+    mem_limit: 256m
+networks:
+  byparr:
+    external: true
+    name: byparr-plus_default
