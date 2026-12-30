@@ -19,9 +19,10 @@ function errorContent(cause) {
   };
 }
 
-export function buildMcpServer({ name = "peru-consultas", version = process.env.APP_VERSION || "1.2.0" } = {}) {
+export function buildMcpServer({ name = "peru-consultas", version = process.env.APP_VERSION || "1.3.0" } = {}) {
   const osiptel = createRequire(import.meta.url)("./providers/osiptel.js").createOsiptelProvider();
   const sunarp = createRequire(import.meta.url)("./providers/sunarp.js").createSunarpProvider();
+  const divisas = createRequire(import.meta.url)("./providers/divisas.js").createDivisasProvider();
 
   const server = new McpServer(
     { name, version },
@@ -67,6 +68,27 @@ export function buildMcpServer({ name = "peru-consultas", version = process.env.
         content.push({ type: "image", data: base64, mimeType: mime });
       }
       return { content };
+    } catch (cause) {
+      return errorContent(cause);
+    }
+  });
+
+  server.registerTool("lookup_exchange_rates", {
+    title: "USD/PEN exchange rates",
+    description:
+      "Current USD→PEN buy (compra) and sell (venta) rates from a Peruvian money-exchange house. " +
+      "provider: 'dichikash', 'kambio' or 'megamoney' (direct GET, a few seconds) or 'cambiomundial' " +
+      "(Cloudflare-protected, runs through the browser, up to ~1 minute). All four return the same schema: " +
+      "{provider, pair, buy, sell, sourceAt, queriedAt}. proxy is only honored by 'cambiomundial'.",
+    inputSchema: z.object({
+      provider: z.enum(["dichikash", "kambio", "megamoney", "cambiomundial"]),
+      proxy: z.string().regex(/^(https?|socks5):\/\//, "http(s) or socks5:// proxy URL, optional override").optional(),
+    }).strict(),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, async (input, extra) => {
+    try {
+      const result = await divisas.query(input.provider, { signal: extra.signal, proxy: input.proxy });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (cause) {
       return errorContent(cause);
     }

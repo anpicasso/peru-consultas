@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // peru-consultas REST API. Same engine as the MCP server (peru-consultas serve).
-// GET /osiptel/lines/:dni · GET /sunarp/vehicle/:plate · GET /health
+// GET /osiptel/lines/:dni · GET /sunarp/vehicle/:plate · GET /divisas/:provider · GET /health
 import { createServer as createHttpServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { createOsiptelProvider } from "./providers/osiptel.js";
 import { createSunarpProvider } from "./providers/sunarp.js";
+import { createDivisasProvider, DIVISAS_PROVIDERS } from "./providers/divisas.js";
 import { normalizeProxy } from "./byparr.js";
 import { buildMcpServer } from "./mcp_server.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -34,6 +35,7 @@ function sendProviderError(response, cause) {
 
 const OSIPTEL_ROUTE = /^\/osiptel\/lines\/([^/]+)$/;
 const SUNARP_ROUTE = /^\/sunarp\/vehicle\/([^/]+)$/;
+const DIVISAS_ROUTE = /^\/divisas\/([a-z]+)$/;
 const mcpSessions = new Map(); // mcp-session-id → { server, transport, last }
 setInterval(() => {
   const cutoff = Date.now() - 10 * 60_000;
@@ -48,6 +50,7 @@ setInterval(() => {
 export function createRestServer(env = process.env) {
   const osiptel = createOsiptelProvider(env);
   const sunarp = createSunarpProvider(env);
+  const divisas = createDivisasProvider(env);
   return createHttpServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
     const path = decodeURIComponent(url.pathname);
@@ -74,6 +77,14 @@ export function createRestServer(env = process.env) {
           return send(response, 400, { error: { code: "INVALID_INPUT", message: "plate must be 5-12 characters: letters, digits, hyphen." } });
         }
         return send(response, 200, await sunarp.query(plate, { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
+      }
+
+      match = path.match(DIVISAS_ROUTE);
+      if (match) {
+        if (!DIVISAS_PROVIDERS.includes(match[1])) {
+          return send(response, 404, { error: { code: "INVALID_INPUT", message: `provider must be one of: ${DIVISAS_PROVIDERS.join(", ")}.` } });
+        }
+        return send(response, 200, await divisas.query(match[1], { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
       }
 
       // MCP over streamable HTTP, stateful like sunat-cpe's /mcp: clients keep

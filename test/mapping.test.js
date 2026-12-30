@@ -2,7 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mapLines, sanitizeDni } from "../providers/osiptel.js";
 import { mapVehicle, sanitizePlate } from "../providers/sunarp.js";
+import { mapRates, sanitizeProvider, DIVISAS_PROVIDERS } from "../providers/divisas.js";
 import { ProviderError, CODES } from "../byparr.js";
+
+// --- divisas: one schema for every source ---
+test("divisas: provider whitelist and the shared response schema", () => {
+  assert.deepEqual(DIVISAS_PROVIDERS, ["dichikash", "kambio", "megamoney", "cambiomundial"]);
+  assert.equal(sanitizeProvider("kambio"), "kambio");
+  assert.throws(() => sanitizeProvider("sunat"), (e) => e instanceof ProviderError && e.code === "INVALID_INPUT");
+  const shape = (rates) => {
+    const m = mapRates("x", rates);
+    return Object.keys(m).sort();
+  };
+  assert.deepEqual(shape({ buy: 3.4, sell: 3.5 }), shape({ buy: 3.4, sell: 3.5, sourceAt: "2026-12-30" }).sort());
+  const m = mapRates("kambio", { buy: 3.489, sell: 3.495, sourceAt: "2026-12-30T21:46:19.959Z" });
+  assert.deepEqual(m, {
+    provider: "kambio", pair: "USD/PEN", buy: 3.489, sell: 3.495,
+    sourceAt: "2026-12-30T21:46:19.959Z", queriedAt: m.queriedAt,
+  });
+  assert.equal(mapRates("megamoney", { buy: 3.47, sell: 3.51 }).sourceAt, null);
+  assert.throws(() => mapRates("x", { buy: "abc", sell: 3.5 }), (e) => e.code === "SITE_CHANGED");
+  assert.throws(() => mapRates("x", { buy: 0, sell: 3.5 }), (e) => e.code === "SITE_CHANGED");
+});
+
 // --- input sanitization ---
 test("dni: keeps digits only and rejects anything else", () => {
   assert.equal(sanitizeDni(" 12345678 "), "12345678");

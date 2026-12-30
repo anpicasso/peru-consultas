@@ -80,8 +80,11 @@ export async function query({ base, proxy }, { targetUrl, evaluate, waitFor, arg
   let body;
   try { body = await response.json(); } catch { fail("SITE_CHANGED", "ByparrPlus returned a non-JSON response."); }
   const evaluated = body?.solution?.evaluated;
-  if (evaluated === undefined || evaluated === null) {
+  if (evaluated !== undefined && evaluated !== null) return evaluated;
+  // request.get without evaluate returns the page text in solution.response.
+  const text = body?.solution?.response;
+  if (text === undefined || text === null) {
     fail("SITE_CHANGED", "ByparrPlus returned no evaluated result; the page may have blocked the script.");
   }
-  return evaluated;
+  return text;
 }
