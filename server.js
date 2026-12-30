@@ -24,13 +24,18 @@ function errorContent(cause) {
 }
 
 export async function main() {
+  const cliProxy = (() => {
+    const i = process.argv.indexOf("--proxy");
+    return i >= 0 ? process.argv[i + 1] : undefined;
+  })();
+  if (cliProxy) process.env.BYPARR_PROXY = cliProxy;
   const { createOsiptelProvider } = await import("./providers/osiptel.js");
   const { createSunarpProvider } = await import("./providers/sunarp.js");
   const osiptel = createOsiptelProvider();
   const sunarp = createSunarpProvider();
 
   const server = new McpServer(
-    { name: "peru-consultas", version: "1.1.0" },
+    { name: "peru-consultas", version: "1.1.1" },
     { instructions:
       "Read-only lookups of Peruvian public services through a real browser (ByparrPlus). " +
       "Lookups may take up to ~2 minutes while the site's captcha resolves; captcha success is not guaranteed. " +
@@ -95,8 +100,14 @@ export const isMain = (() => {
   try { return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; }
   catch { return false; }
 })();
+function cliFlag(name) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
 if (process.argv[2] === "serve") {
   // `peru-consultas serve` → REST API; plain `peru-consultas` → MCP stdio.
+  if (cliFlag("proxy")) process.env.BYPARR_PROXY = cliFlag("proxy");
   await import("./rest.js");
 } else if (isMain) {
   try { await main(); }

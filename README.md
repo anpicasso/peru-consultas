@@ -82,7 +82,7 @@ Las descripciones de los tools indican al agente leer la imagen con visión y no
 | Variable | Default | Descripción |
 |---|---|---|
 | `BYPARR_URL` | — (requerida) | Base de ByparrPlus, ej. `http://127.0.0.1:8191` |
-| `BYPARR_PROXY` | — | Proxy por defecto de cada consulta (se envía como `X-Proxy-Server` a ByparrPlus). Ej.: `http://tailscale-proxy:1055` (salida residencial por mini-pc) o `socks5://nord-proxy:8888` (NordVPN). Sin esta variable, la salida la decide ByparrPlus (directa si tampoco tiene `PROXY_SERVER`) |
+| `BYPARR_PROXY` / `--proxy` | — | Proxy de salida de las consultas, se fija **al levantar el proceso** (CLI: `peru-consultas --proxy http://…`, `peru-consultas serve --proxy socks5://…` o env). Se envía como `X-Proxy-Server` a ByparrPlus en cada consulta — **ByparrPlus no necesita proxy propio**. Ej.: `http://tailscale-proxy:1055` (residencial mini-pc) o `socks5://nord-proxy:8888` (NordVPN). Sin proxy, la salida la decide ByparrPlus (directa si tampoco tiene `PROXY_SERVER`) |
 | `proxy` (por request) | — | Override por consulta: query param en REST (`…/sunarp/vehicle/CBF268?proxy=socks5://…`) y campo opcional `proxy` en ambos tools MCP |
 | `REST_PORT` | `8333` | Puerto del modo `serve` (escucha en loopback) |
 | `OSIPTEL_ATTEMPTS` / `OSIPTEL_COOLDOWN_MS` | `2` / `45000` | Reintentos de OSIPTEL (su hCaptcha a veces exige interacción; reintenta espaciado) |
