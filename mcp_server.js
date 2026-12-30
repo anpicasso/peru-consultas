@@ -76,12 +76,14 @@ export function buildMcpServer({ name = "peru-consultas", version = process.env.
   server.registerTool("lookup_exchange_rates", {
     title: "USD/PEN exchange rates",
     description:
-      "Current USD→PEN buy (compra) and sell (venta) rates from a Peruvian money-exchange house. " +
-      "provider: 'dichikash', 'kambio' or 'megamoney' (direct GET, a few seconds) or 'cambiomundial' " +
-      "(Cloudflare-protected, runs through the browser, up to ~1 minute). All four return the same schema: " +
-      "{provider, pair, buy, sell, sourceAt, queriedAt}. proxy is only honored by 'cambiomundial'.",
+      "Current USD→PEN buy (compra) and sell (venta) rates from Peruvian money-exchange houses. " +
+      "provider: 'dichikash', 'kambio' or 'megamoney' (direct GET, a few seconds), 'cambiomundial' " +
+      "(Cloudflare-protected, runs through the browser, up to ~1 minute), or omit it for a consolidated " +
+      "answer from all four at once. Same schema per source: {provider, pair, buy, sell, sourceAt, queriedAt}; " +
+      "the consolidated shape adds best {buy, sell} and marks a failed source as {provider, error}. " +
+      "proxy is only honored by 'cambiomundial'.",
     inputSchema: z.object({
-      provider: z.enum(["dichikash", "kambio", "megamoney", "cambiomundial"]),
+      provider: z.enum(["dichikash", "kambio", "megamoney", "cambiomundial"]).optional(),
       proxy: z.string().regex(/^(https?|socks5):\/\//, "http(s) or socks5:// proxy URL, optional override").optional(),
     }).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },

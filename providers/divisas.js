@@ -86,18 +86,50 @@ export function mapRates(provider, rates) {
     sourceAt: rates.sourceAt ?? null, queriedAt };
 }
 
+// Consolidated view: every source queried in parallel; a failed source
+// reports {provider, error} instead of killing the whole answer.
+export function consolidate(rates) {
+  const ok = rates.filter((r) => !r.error);
+  if (!ok.length) fail("SITE_CHANGED", (rates[0]?.error?.message) || "Every rate source failed.");
+  const bestBuy = ok.reduce((a, b) => (b.buy > a.buy ? b : a));
+  const bestSell = ok.reduce((a, b) => (b.sell < a.sell ? b : a));
+  return {
+    pair: "USD/PEN",
+    best: {
+      buy: { provider: bestBuy.provider, buy: bestBuy.buy },
+      sell: { provider: bestSell.provider, sell: bestSell.sell },
+    },
+    rates,
+    queriedAt: new Date().toISOString(),
+  };
+}
+
 export function createDivisasProvider(env = process.env) {
   const config = envConfig(env);
+  // ponytail: node fetch cannot honor a proxy, so only the browser-based
+  // source accepts one; a single attempt, no retry loop, for direct GETs.
+  const fetchOne = async (provider, { signal, proxy }) => {
+    try {
+      return mapRates(provider, await SOURCES[provider](signal, proxy, config));
+    } catch (cause) {
+      const code = cause?.name === "ProviderError" ? cause.code : "BYPARR_UNREACHABLE";
+      return { provider, error: { code, message: cause?.message || String(cause) } };
+    }
+  };
   return {
     name: "divisas",
     async query(providerInput, { signal, proxy } = {}) {
+      if (providerInput === undefined || providerInput === null || providerInput === "") {
+        return consolidate(await Promise.all(DIVISAS_PROVIDERS.map((name) =>
+          fetchOne(name, { signal, proxy: name === "cambiomundial" ? proxy : undefined }))));
+      }
       const provider = sanitizeProvider(providerInput);
-      // ponytail: node fetch cannot honor a proxy, so only the browser-based
-      // source accepts one; a single attempt, no retry loop, for direct GETs.
       if (proxy && provider !== "cambiomundial") {
         fail("INVALID_INPUT", "proxy is only honored by cambiomundial (the Cloudflare-protected source).");
       }
-      return mapRates(provider, await SOURCES[provider](signal, proxy, config));
+      const one = await fetchOne(provider, { signal, proxy });
+      if (one.error) { const e = new Error(one.error.message); e.name = "ProviderError"; e.code = one.error.code; e.status = 502; throw e; }
+      return one;
     },
   };
 }

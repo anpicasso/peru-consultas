@@ -79,6 +79,10 @@ export function createRestServer(env = process.env) {
         return send(response, 200, await sunarp.query(plate, { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
       }
 
+      if (path === "/divisas") {
+        return send(response, 200, await divisas.query(undefined, { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
+      }
+
       match = path.match(DIVISAS_ROUTE);
       if (match) {
         if (!DIVISAS_PROVIDERS.includes(match[1])) {

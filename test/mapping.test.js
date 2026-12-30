@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mapLines, sanitizeDni } from "../providers/osiptel.js";
 import { mapVehicle, sanitizePlate } from "../providers/sunarp.js";
-import { mapRates, sanitizeProvider, DIVISAS_PROVIDERS } from "../providers/divisas.js";
+import { mapRates, consolidate, sanitizeProvider, DIVISAS_PROVIDERS } from "../providers/divisas.js";
 import { ProviderError, CODES } from "../byparr.js";
 
 // --- divisas: one schema for every source ---
@@ -23,6 +23,23 @@ test("divisas: provider whitelist and the shared response schema", () => {
   assert.equal(mapRates("megamoney", { buy: 3.47, sell: 3.51 }).sourceAt, null);
   assert.throws(() => mapRates("x", { buy: "abc", sell: 3.5 }), (e) => e.code === "SITE_CHANGED");
   assert.throws(() => mapRates("x", { buy: 0, sell: 3.5 }), (e) => e.code === "SITE_CHANGED");
+});
+
+// --- divisas: consolidated answer tolerates a failed source ---
+test("divisas: consolidate picks best buy/sell and keeps per-source errors", () => {
+  const rates = [
+    { provider: "dichikash", buy: 3.48, sell: 3.5 },
+    { provider: "kambio", buy: 3.489, sell: 3.495 },
+    { provider: "cambiomundial", error: { code: "SITE_CHANGED", message: "blocked" } },
+  ];
+  const c = consolidate(rates);
+  assert.equal(c.pair, "USD/PEN");
+  assert.deepEqual(c.best.buy, { provider: "kambio", buy: 3.489 });
+  assert.deepEqual(c.best.sell, { provider: "kambio", sell: 3.495 });
+  assert.equal(c.rates.length, 3);
+  assert.deepEqual(c.rates[2], rates[2]);
+  assert.throws(() => consolidate([{ provider: "x", error: { code: "SITE_CHANGED", message: "all down" } }]),
+    (e) => e.code === "SITE_CHANGED" && /all down/.test(e.message));
 });
 
 // --- input sanitization ---
