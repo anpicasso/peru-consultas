@@ -82,7 +82,8 @@ Tool descriptions tell the agent to read the image with vision and never invent 
 | Variable | Default | Description |
 |---|---|---|
 | `BYPARR_URL` | — (required) | ByparrPlus base, e.g. `http://127.0.0.1:8191` |
-| `BYPARR_PROXY` | — | Optional per-request `X-Proxy-Server` (residential egress) |
+| `BYPARR_PROXY` | — | Default proxy for every query (sent as `X-Proxy-Server` to ByparrPlus). E.g. `http://tailscale-proxy:1055` (residential mini-pc egress) or `socks5://nord-proxy:8888` (NordVPN). Without it, egress is ByparrPlus's decision (direct if it has no `PROXY_SERVER` either) |
+| `proxy` (per request) | — | Per-query override: REST query param (`…/sunarp/vehicle/CBF268?proxy=socks5://…`) and optional `proxy` field on both MCP tools |
 | `REST_PORT` | `8333` | Port for `serve` mode (listens on loopback) |
 | `OSIPTEL_ATTEMPTS` / `OSIPTEL_COOLDOWN_MS` | `2` / `45000` | OSIPTEL retries (its hCaptcha sometimes demands interaction; retries are spaced) |
 

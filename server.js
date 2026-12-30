@@ -30,7 +30,7 @@ export async function main() {
   const sunarp = createSunarpProvider();
 
   const server = new McpServer(
-    { name: "peru-consultas", version: "1.0.0" },
+    { name: "peru-consultas", version: "1.1.0" },
     { instructions:
       "Read-only lookups of Peruvian public services through a real browser (ByparrPlus). " +
       "Lookups may take up to ~2 minutes while the site's captcha resolves; captcha success is not guaranteed. " +
@@ -42,11 +42,12 @@ export async function main() {
     description:
       "Mobile lines registered to a Peruvian DNI, per OSIPTEL's public 'Checa tus líneas' service. " +
       "Runs a real browser; may take ~30-90s. Phone numbers arrive partially masked (OSIPTEL masks them).",
-    inputSchema: z.object({ dni: z.string().regex(/^\d{8}$/, "8 digits, no separators") }).strict(),
+    inputSchema: z.object({ dni: z.string().regex(/^\d{8}$/, "8 digits, no separators"),
+      proxy: z.string().regex(/^(https?|socks5):\/\/.+/, "http(s) or socks5:// proxy URL, optional override").optional() }).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, async (input, extra) => {
     try {
-      const result = await osiptel.query(input.dni, { signal: extra.signal });
+      const result = await osiptel.query(input.dni, { signal: extra.signal, proxy: input.proxy });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (cause) {
       return errorContent(cause);
@@ -58,11 +59,12 @@ export async function main() {
     description:
       "Peruvian vehicle registry (SUNARP) by plate, through a real browser; may take up to ~2 minutes. " +
       "Returns structured registry data plus the full record as an image. " + imageGuidance,
-    inputSchema: z.object({ plate: z.string().min(5).max(12).regex(/^[A-Za-z0-9-]+$/) }).strict(),
+    inputSchema: z.object({ plate: z.string().min(5).max(12).regex(/^[A-Za-z0-9-]+$/),
+      proxy: z.string().regex(/^(https?|socks5):\/\/.+/, "http(s) or socks5:// proxy URL, optional override").optional() }).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, async (input, extra) => {
     try {
-      const result = await sunarp.query(input.plate, { signal: extra.signal });
+      const result = await sunarp.query(input.plate, { signal: extra.signal, proxy: input.proxy });
       const { image, ...summary } = result;
       const content = [{ type: "text", text: JSON.stringify(summary, null, 2) + "\n" + imageGuidance }];
       if (image) {

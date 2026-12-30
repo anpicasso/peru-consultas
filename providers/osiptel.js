@@ -77,7 +77,7 @@ export function createOsiptelProvider(env = process.env) {
   const cooldownMs = Number(env.OSIPTEL_COOLDOWN_MS || 45_000);
   return {
     name: "osiptel",
-    async query(dniInput, { signal } = {}) {
+    async query(dniInput, { signal, proxy } = {}) {
       const dni = sanitizeDni(dniInput);
       let lastError = null;
       for (let attempt = 0; attempt < attempts; attempt++) {
@@ -87,6 +87,7 @@ export function createOsiptelProvider(env = process.env) {
           evaluate: osiptelEvaluate,
           args: [dni],
           signal,
+          proxy,
         });
         if (evaluated?.broken === "NO_FORM") fail("SITE_CHANGED", "OSIPTEL form not found; the page contract may have changed.");
         if (!evaluated?.hasToken) {

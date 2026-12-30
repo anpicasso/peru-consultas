@@ -24,24 +24,38 @@ export function fail(code, message) {
   throw new ProviderError(code, status, message || fallback);
 }
 
+export function normalizeProxy(value) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(String(value).trim());
+    if (!["http:", "https:", "socks5:"].includes(url.protocol) || !url.hostname) throw new Error();
+  } catch {
+    fail("INVALID_INPUT", "proxy must be an http(s) or socks5:// URL, e.g. http://tailscale-proxy:1055.");
+  }
+  return String(value).trim();
+}
+
 export function envConfig(env = process.env) {
   const base = (env.BYPARR_URL || "").replace(/\/+$/, "");
   if (!base || !/^https?:\/\//.test(base)) {
     fail("INVALID_INPUT", "BYPARR_URL is required: the http(s) base URL of ByparrPlus, e.g. http://127.0.0.1:8191");
   }
-  return { base, proxy: env.BYPARR_PROXY || undefined };
+  return { base, proxy: normalizeProxy(env.BYPARR_PROXY) };
 }
 
 // One POST /v1 per query: ByparrPlus loads the page, waits out its challenge
 // contract, then runs `evaluate` in it. No Playwright client here.
-export async function query({ base, proxy }, { targetUrl, evaluate, waitFor, args, maxTimeoutMs = 90_000, signal }) {
+// proxy: per-request override (X-Proxy-Server); ByparrPlus defaults to direct
+// egress when neither the header nor its PROXY_SERVER env is set.
+export async function query({ base, proxy }, { targetUrl, evaluate, waitFor, args, maxTimeoutMs = 90_000, signal, proxy: proxyOverride }) {
+  const effectiveProxy = normalizeProxy(proxyOverride) ?? proxy;
   let response;
   try {
     response = await fetch(`${base}/v1`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(proxy ? { "X-Proxy-Server": proxy } : {}),
+        ...(effectiveProxy ? { "X-Proxy-Server": effectiveProxy } : {}),
       },
       body: JSON.stringify({
         cmd: "request.get",

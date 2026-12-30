@@ -112,7 +112,7 @@ export function createSunarpProvider(env = process.env) {
   const config = envConfig(env);
   return {
     name: "sunarp",
-    async query(plateInput, { signal } = {}) {
+    async query(plateInput, { signal, proxy } = {}) {
       const plate = sanitizePlate(plateInput);
       const evaluated = await query(config, {
         targetUrl: SUNARP_URL,
@@ -123,6 +123,7 @@ export function createSunarpProvider(env = process.env) {
         args: [plate],
         maxTimeoutMs: 90_000,
         signal,
+        proxy,
       });
       if (evaluated?.error === "NO_FORM") fail("SITE_CHANGED", "SUNARP form not found; the page contract may have changed.");
       if (evaluated?.error === "NO_BUTTON") fail("SITE_CHANGED", "SUNARP submit button not found; the page contract may have changed.");

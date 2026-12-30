@@ -59,6 +59,15 @@ test("sunarp: maps sedes to English keys and derives the data URI from model.ima
   assert.equal(flagged.image, null);
 });
 
+test("proxy: normalizes and validates http(s)/socks5", async () => {
+  const { normalizeProxy } = await import("../byparr.js");
+  assert.equal(normalizeProxy(undefined), undefined);
+  assert.equal(normalizeProxy(" http://tailscale-proxy:1055 "), "http://tailscale-proxy:1055");
+  assert.equal(normalizeProxy("socks5://nord-proxy:8888"), "socks5://nord-proxy:8888");
+  assert.throws(() => normalizeProxy("ftp://x"), (e) => e.code === "INVALID_INPUT");
+  assert.throws(() => normalizeProxy("notaurl"), (e) => e.code === "INVALID_INPUT");
+});
+
 test("error codes carry an HTTP status", () => {
   for (const [code, [status]] of Object.entries(CODES)) {
     const e = new ProviderError(code, status, "x");

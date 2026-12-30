@@ -4,6 +4,7 @@
 import { createServer as createHttpServer } from "node:http";
 import { createOsiptelProvider } from "./providers/osiptel.js";
 import { createSunarpProvider } from "./providers/sunarp.js";
+import { normalizeProxy } from "./byparr.js";
 
 function send(response, status, body) {
   const text = JSON.stringify(body);
@@ -37,7 +38,7 @@ export function createRestServer(env = process.env) {
         if (!/^\d{8}$/.test(dni)) {
           return send(response, 400, { error: { code: "INVALID_INPUT", message: "dni must be an 8-digit Peruvian DNI." } });
         }
-        return send(response, 200, await osiptel.query(dni));
+        return send(response, 200, await osiptel.query(dni, { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
       }
 
       match = path.match(SUNARP_ROUTE);
@@ -46,7 +47,7 @@ export function createRestServer(env = process.env) {
         if (!/^[A-Z0-9-]{5,12}$/.test(plate)) {
           return send(response, 400, { error: { code: "INVALID_INPUT", message: "plate must be 5-12 characters: letters, digits, hyphen." } });
         }
-        return send(response, 200, await sunarp.query(plate));
+        return send(response, 200, await sunarp.query(plate, { proxy: normalizeProxy(url.searchParams.get("proxy")) }));
       }
 
       send(response, 404, { error: { code: "NOT_FOUND", message: "Unknown route." } });
