@@ -57,7 +57,9 @@ export function createRestServer(env = process.env) {
 }
 
 // Always listen when this module is loaded — it is only ever imported for serving.
+// ponytail: REST_HOST so containers can bind 0.0.0.0 (loopback stays the default).
 const port = Number(process.env.REST_PORT || 8333);
-createRestServer().listen(port, "127.0.0.1", () => {
-  console.log(`peru-consultas REST listening on http://127.0.0.1:${port}`);
+const host = process.env.REST_HOST || "127.0.0.1";
+createRestServer().listen(port, host, () => {
+  console.log(`peru-consultas REST listening on http://${host}:${port}`);
 });
