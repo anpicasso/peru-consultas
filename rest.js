@@ -56,10 +56,8 @@ export function createRestServer(env = process.env) {
   });
 }
 
-const isMain = process.argv[1] && import.meta.url === (await import("node:url")).pathToFileURL(process.argv[1]).href;
-if (isMain) {
-  const port = Number(process.env.REST_PORT || 8333);
-  createRestServer().listen(port, "127.0.0.1", () => {
-    console.log(`peru-consultas REST listening on http://127.0.0.1:${port}`);
-  });
-}
+// Always listen when this module is loaded — it is only ever imported for serving.
+const port = Number(process.env.REST_PORT || 8333);
+createRestServer().listen(port, "127.0.0.1", () => {
+  console.log(`peru-consultas REST listening on http://127.0.0.1:${port}`);
+});
