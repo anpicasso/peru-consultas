@@ -8,7 +8,7 @@
 // NO OCR in this repo: make/model/year/color/VIN/owner exist ONLY inside the
 // image; the caller reads it with vision.
 
-import { envConfig, fail, query } from "../byparr.js";
+import { envConfig, ProviderError, fail, query } from "../byparr.js";
 
 const SUNARP_URL = "https://consultavehicular.sunarp.gob.pe/consulta-vehicular/inicio";
 
@@ -110,27 +110,36 @@ export function mapVehicle(model, plate) {
 
 export function createSunarpProvider(env = process.env) {
   const config = envConfig(env);
+  const attempts = Math.max(1, Number(env.SUNARP_ATTEMPTS || 2));
+  const cooldownMs = Number(env.SUNARP_COOLDOWN_MS || 30_000);
   return {
     name: "sunarp",
     async query(plateInput, { signal, proxy } = {}) {
       const plate = sanitizePlate(plateInput);
-      const evaluated = await query(config, {
-        targetUrl: SUNARP_URL,
-        evaluate: sunarpEvaluate,
-        // ponytail: explicit token wait — byparr's default passes too early if
-        // the Turnstile widget has not mounted yet, and a tokenless click fails.
-        waitFor: "() => !!document.querySelector('[name=cf-turnstile-response]')?.value",
-        args: [plate],
-        maxTimeoutMs: 90_000,
-        signal,
-        proxy,
-      });
-      if (evaluated?.error === "NO_FORM") fail("SITE_CHANGED", "SUNARP form not found; the page contract may have changed.");
-      if (evaluated?.error === "NO_BUTTON") fail("SITE_CHANGED", "SUNARP submit button not found; the page contract may have changed.");
-      const envelope = evaluated?.api || null;
-      if (!envelope) fail("NOT_FOUND", `No registry answer for plate ${plate} within the wait window.`);
-      if (envelope.cod !== 1) fail("NOT_FOUND", `SUNARP answered cod=${JSON.stringify(envelope.cod)} for plate ${plate}.`);
-      return mapVehicle(envelope.model || {}, plate);
+      let lastError = null;
+      // ponytail: Turnstile passes are intermittent (~1/3 after rapid retries
+      // under a bad IP reputation); one spaced retry usually clears it.
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, cooldownMs));
+        const evaluated = await query(config, {
+          targetUrl: SUNARP_URL,
+          evaluate: sunarpEvaluate,
+          // ponytail: explicit token wait — byparr's default passes too early if
+          // the Turnstile widget has not mounted yet, and a tokenless click fails.
+          waitFor: "() => !!document.querySelector('[name=cf-turnstile-response]')?.value",
+          args: [plate],
+          maxTimeoutMs: 75_000,
+          signal,
+          proxy,
+        });
+        if (evaluated?.error === "NO_FORM") fail("SITE_CHANGED", "SUNARP form not found; the page contract may have changed.");
+        if (evaluated?.error === "NO_BUTTON") fail("SITE_CHANGED", "SUNARP submit button not found; the page contract may have changed.");
+        const envelope = evaluated?.api || null;
+        if (!envelope) { lastError = new ProviderError("BYPARR_TIMEOUT", 504, "SUNARP did not answer within the attempt window."); continue; }
+        if (envelope.cod !== 1) fail("NOT_FOUND", `SUNARP answered cod=${JSON.stringify(envelope.cod)} for plate ${plate}.`);
+        return mapVehicle(envelope.model || {}, plate);
+      }
+      throw lastError;
     },
   };
 }
