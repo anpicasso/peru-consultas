@@ -93,7 +93,10 @@ export const isMain = (() => {
   try { return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; }
   catch { return false; }
 })();
-if (isMain && process.argv[2] !== "serve") {
+if (process.argv[2] === "serve") {
+  // `peru-consultas serve` → REST API; plain `peru-consultas` → MCP stdio.
+  await import("./rest.js");
+} else if (isMain) {
   try { await main(); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
