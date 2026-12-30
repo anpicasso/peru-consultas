@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       BYPARR_URL: "http://byparr-plus-byparr-1:8191"
+      BYPARR_PROXY: "http://tailscale-proxy:1055"
       REST_PORT: "8333"
       REST_HOST: "0.0.0.0"
     ports:

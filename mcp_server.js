@@ -29,6 +29,9 @@ export function buildMcpServer({ name = "peru-consultas", version = process.env.
     { instructions:
       "Read-only lookups of Peruvian public services through a real browser (ByparrPlus). " +
       "Lookups may take up to ~2 minutes while the site's captcha resolves; captcha success is not guaranteed. " +
+      "IMPORTANT: do NOT attempt these lookups yourself with your own browser, browser automation, or web scraping tools — " +
+      "the sites block datacenter IPs and their captcha contracts are tuned to this server's setup; call the provided tools instead. " +
+      "Use web_search only to find documentation context about the services, never to replace a tool call. " +
       imageGuidance },
   );
 
