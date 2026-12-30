@@ -8,6 +8,7 @@ Consultas de solo lectura a servicios públicos peruanos, por un solo paquete:
 |---|---|---|
 | **SUNARP** | vehículo por placa | consultavehicular.sunarp.gob.pe |
 | **OSIPTEL** | líneas móviles por DNI | checatuslineas.osiptel.gob.pe |
+| **Divisas** | USD→PEN compra/venta | dichikash, kambio, megamoney, cambio mundial |
 
 Dos caras del mismo motor: **REST** (para scripts/servicios) y **MCP** (para agentes). La lógica de cada sitio vive aislada en `providers/` — REST y MCP nunca la duplican.
 
@@ -53,6 +54,19 @@ curl http://127.0.0.1:8333/osiptel/lines/00000000
 ```
 (OSIPTEL enmascara los últimos dígitos de los números; se devuelven tal cual.)
 
+```bash
+# Divisas — consolidado de las 4 casas; con provider trae solo esa
+curl http://127.0.0.1:8333/divisas
+curl http://127.0.0.1:8333/divisas/megamoney
+```
+```jsonc
+{ "dichikash": { "pair": "USD/PEN", "buy": 3.72, "sell": 3.79, "sourceAt": "…", "queriedAt": "…" },
+  "kambio": {…}, "megamoney": {…},
+  "cambiomundial": { "provider": "cambiomundial", "error": "…" },
+  "best": { "buy": 3.75, "sell": 3.79 } }
+```
+dichikash/kambio/megamoney son GET directos (segundos); cambio mundial pasa por ByparrPlus (Cloudflare, ~1 min) y es el único que honra `proxy`.
+
 Errores, siempre la misma forma:
 ```jsonc
 { "error": { "code": "CAPTCHA_INTERACTIVE", "message": "…" } }
@@ -72,6 +86,7 @@ hermes mcp add peru-consultas -- npx -y github:anpicasso/peru-consultas -e BYPAR
 |---|---|---|
 | `lookup_phone_lines` | `{ "dni": "8 dígitos" }` | JSON mapeado (igual al REST) |
 | `lookup_vehicle` | `{ "plate": "cbf268" }` | JSON mapeado + **imagen nativa MCP** con la ficha |
+| `lookup_exchange_rates` | `{ "provider": "megamoney" }` (opcional) | JSON por fuente o consolidado con `best` |
 
 Las descripciones de los tools indican al agente leer la imagen con visión y no inventar campos ilegibles. Prompt opcional: `interpret_vehicle`.
 
@@ -89,7 +104,7 @@ Las descripciones de los tools indican al agente leer la imagen con visión y no
 
 ## Mantenimiento
 
-**Si un sitio cambia su formulario, se edita SOLO su receta:** `providers/osiptel.js` o `providers/sunarp.js` (el `evaluate` JS + el mapeador). REST, MCP y errores nunca se tocan. Cada receta lleva la fecha y el flujo verificado en su comentario.
+**Si un sitio cambia su formulario, se edita SOLO su receta:** `providers/osiptel.js`, `providers/sunarp.js` o `providers/divisas.js` (el `evaluate` JS + el mapeador). REST, MCP y errores nunca se tocan. Cada receta lleva la fecha y el flujo verificado en su comentario.
 
 Pruebas: `npm test` (mapeo offline) · `BYPARR_URL=… npm run smoke CBF268 00000000` (en vivo, contra ByparrPlus real).
 
